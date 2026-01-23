@@ -4,6 +4,7 @@ requests==2.31.0
 
 # YouTube and data extraction
 yt-dlp>=2024.11.18
+youtube-transcript-api>=0.6.1
 
 # Data processing
 pandas==2.1.4
