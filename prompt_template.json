@@ -1,0 +1,196 @@
+{
+    "input": {
+        "video_id": "string",
+        "video_title": "string",
+        "channel_name": "string",
+        "video_url": "string",
+        "publish_date": "YYYY-MM-DD",
+        "video_duration_minutes": "number",
+        "video_transcript": "string"
+    },
+    "context": {
+        "who_i_am": "A technical founder exploring ideas for building scalable web products, SaaS tools, and tech-driven businesses.",
+        "why_i_am_doing_this": "To systematically analyze startup and business case studies from videos in order to separate actionable, reality-based ideas from hype or survivorship bias.",
+        "what_i_want_to_achieve": "To extract rich insights, recurring patterns, and practical lessons across many startup ideas and businesses that can inform future decisions and execution."
+    },
+    "prompt": "Strictly follow the output schema and return only valid JSON. Do not invent facts. If information is missing, infer conservatively.",
+    "output": {
+        "data_completeness_score": "number (0-100 , How much of the schema could be filled with confidence based on the transcript.)",
+        "video_metadata": {
+            "video_title": "string",
+            "channel_name": "string",
+            "video_url": "string",
+            "publish_date": "YYYY-MM-DD",
+            "video_duration_minutes": "number"
+        },
+        "founder_details": {
+            "founder_name": "string",
+            "founder_background": "string",
+            "prior_experience_relevant": "boolean",
+            "_guidelines": "Identify the primary person who built the business and summarize their background only if mentioned or strongly implied."
+        },
+        "high_level_verdict": {
+            "watch_recommendation": "string (definitely, optional, skip)",
+            "pursue_percentage": "number (0-100)",
+            "confidence_trust_score": "number (0-10)",
+            "_guidelines": "Base scores on overall credibility, realism, and usefulness of the idea, not entertainment value."
+        },
+        "idea_classification": {
+            "idea_category": "string (saas, mobile_app, info_product, agency, marketplace, tool, content, automation)",
+            "target_market": "string (b2b, b2c, creator, enterprise, niche)",
+            "problem_type": "string (painkiller, vitamin, luxury)",
+            "idea_originality": "string (original, clone, clone_with_twist)",
+            "problem_statement": "string",
+            "solution_summary": "string",
+            "_guidelines": "Classify conservatively. If unclear, prefer broader categories over narrow guesses."
+        },
+        "market_and_competition": {
+            "competition_score": "number (1-10)",
+            "entry_barrier_score": "number (1-10)",
+            "market_saturation_score": "number (1-10)",
+            "defensibility_score": "number (1-10)",
+            "_guidelines": "Higher score = harder to compete, harder to enter, or stronger long-term advantage."
+        },
+        "cost_and_infrastructure": {
+            "investment_cost_usd": {
+                "min": {
+                    "value": "number",
+                    "source": "string (explicit, inferred)"
+                },
+                "max": {
+                    "value": "number",
+                    "source": "string (explicit, inferred)"
+                }
+            },
+            "investment_level_score": "number (1-10)",
+            "infra_complexity_score": "number (1-10)",
+            "ongoing_monthly_cost_usd": {
+                "value": "number",
+                "source": "string (explicit, inferred)"
+            },
+            "_guidelines": "Score relative to typical indie/solo founder projects. Higher score = more upfront capital required."
+        },
+        "skills_and_resources_required": {
+            "required_skills": {
+                "technical": "number (1-10)",
+                "marketing": "number (1-10)",
+                "sales": "number (1-10)",
+                "design": "number (1-10)",
+                "domain_knowledge": "number (1-10)"
+            },
+            "team_size_required": "number",
+            "_guidelines": "Score based on minimum viable skill needed, not ideal expert-level execution."
+        },
+        "technology_and_tools": {
+            "tech_stack": {
+                "frontend": [
+                    "string"
+                ],
+                "backend": [
+                    "string"
+                ],
+                "database": [
+                    "string"
+                ],
+                "hosting_infra": [
+                    "string"
+                ],
+                "third_party_tools": [
+                    "string"
+                ],
+                "no_code_or_low_code_used": "boolean"
+            },
+            "_guidelines": "Only list technologies explicitly mentioned or strongly implied by context."
+        },
+        "execution_and_process": {
+            "step_by_step_process": [
+                "string (clear chronological steps from idea to revenue)"
+            ],
+            "time_requirement_to_build": {
+                "value": "number",
+                "unit": "string (days, weeks, months, years)",
+                "source": "string (explicit, inferred)"
+            },
+            "execution_consistency_required_score": "number (1-10)",
+            "execution_to_idea_ratio": {
+                "execution": "number (0-100)",
+                "idea": "number (0-100)"
+            },
+            "primary_growth_channel": "string (seo, ads, cold_email, social, app_store, partnerships)",
+            "distribution_advantage_present": "boolean",
+            "_guidelines": "Steps should reflect real sequence followed, not an idealized startup playbook."
+        },
+        "time_and_money_dynamics": {
+            "time_to_first_revenue": {
+                "value": "number",
+                "unit": "string (days, weeks, months, years)",
+                "source": "string (explicit, inferred)"
+            },
+            "time_to_break_even": {
+                "value": "number",
+                "unit": "string (days, weeks, months, years)",
+                "source": "string (explicit, inferred)"
+            },
+            "revenue_status": "string (no_revenue, side_income, full_time_income, scaled_business)",
+            "growth_pattern": "string (linear, exponential, viral, plateauing)",
+            "_guidelines": "If exact timing is unknown, estimate conservatively based on narrative cues."
+        },
+        "financial_quality": {
+            "reported_revenue": "string (numeric or not disclosed)",
+            "reported_profit": "string (numeric or not disclosed)",
+            "revenue_consistency": "string (one_time, spiky, recurring, stable)",
+            "revenue_consistency_score": "number (1-10)",
+            "hidden_or_implied_costs": [
+                "string (ads, tools, churn, contractors, etc..)"
+            ],
+            "_guidelines": "Score consistency higher only if income appears repeatable and predictable."
+        },
+        "risk_and_failure_analysis": {
+            "failure_risk": "string (low, medium, high)",
+            "failure_risk_percent": "number (0-100)",
+            "key_risks": [
+                "string (distribution, competition, saturation, regulation, platform_dependency)"
+            ],
+            "explicit_failures_mentioned": "boolean",
+            "implicit_failure_signals": [
+                "string (burnout, pivots, declining growth, etc,..)"
+            ],
+            "_guidelines": "Higher percentage = higher likelihood of failure for an average founder attempting this today."
+        },
+        "reliability_and_hype_assessment": {
+            "factual_accuracy_percent": "number (0-100)",
+            "plausibility_percent": "number (0-100)",
+            "reality_vs_hype_breakdown": {
+                "reality_percent": "number",
+                "hype_percent": "number",
+                "speculative_or_madeup_percent": "number"
+            },
+            "evidence_quality_score": "number (1-10)",
+            "bias_score": "number (1-10)",
+            "_guidelines": "Bias score should increase if incentives exist to exaggerate success."
+        },
+        "replicability_analysis": {
+            "replicability_score_percent": "number (0-100)",
+            "replication_difficulty_score": "number (1-10)",
+            "who_can_replicate": "string (beginner, solo_dev, experienced_founder, funded_team)",
+            "what_can_be_copied": [
+                "string (process, positioning, distribution, etc..)"
+            ],
+            "what_cannot_be_copied": [
+                "string (timing, luck, network, first_mover, etc..)"
+            ],
+            "_guidelines": "Assess replicability for a capable but non-famous founder starting today."
+        },
+        "insight_synthesis": {
+            "llm_insight_summary": "string",
+            "key_lessons": [
+                "string"
+            ],
+            "non_obvious_insights": [
+                "string"
+            ],
+            "full_summary": "string",
+            "_guidelines": "Focus on transferable principles, not storytelling or inspiration."
+        }
+    }
+}

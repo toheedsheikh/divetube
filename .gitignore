@@ -5,6 +5,7 @@ env/
 ENV/
 
 # Python
+test_chatgpt.py
 __pycache__/
 *.py[cod]
 *$py.class
