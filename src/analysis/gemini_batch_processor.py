@@ -10,25 +10,11 @@ from google.api_core import exceptions
 
 # --- CONFIGURATION ---
 API_KEYS = [
-    "REMOVED",
-    "REMOVED",
-    "REMOVED",
-    "REMOVED",
+    "REMOVED", # Key 9 (New User Key)
 ]
 
-MODEL_NAME = "gemini-2.0-flash" 
-# NOTE: User asked for "gemini-2.5-flash", but standard stable name might differ. 
-# Using "gemini-2.0-flash" as a safe fallback or exact if available. 
-# If user *really* meant 2.5 and it exists, we can swap. 
-# Re-reading: User said "gemini-2.5-flash". 
-# Usually it is 1.5-flash or 2.0-flash-exp. 
-# I will use "gemini-1.5-flash" for now as it makes more sense, 
-# but allow easy swap. Let's stick to user request strictly if possible 
-# but warn if it fails. Actually, let's try 'gemini-1.5-flash' first 
-# as 2.5 doesn't exist publicly yet usually. 
-# WAIT: USER SAID "model-2.5-flash". I will use that string to be compliant 
-# but add fallback.
-CHOSEN_MODEL = "gemini-2.5-flash" # Safe default. 2.5 is likely a typo for 1.5 or future.
+# User confirmed this is the ONLY working model for these keys
+CHOSEN_MODEL = "gemini-2.5-flash"
 
 # Paths
 BASE_DIR = Path(__file__).parent.parent.parent
@@ -133,7 +119,7 @@ class GeminiBatchProcessor:
                 continue
             
             # Rate Limit / Politeness Wait
-            wait_time = random.uniform(2, 5)
+            wait_time = random.uniform(5, 8)
             logger.info(f"[{i}/{len(videos)}] Processing {vid_id}... (Wait {wait_time:.1f}s)")
             time.sleep(wait_time)
             
@@ -157,7 +143,7 @@ class GeminiBatchProcessor:
             return None, "failed_prompt"
 
         # Retry Loop (for 429s)
-        max_retries = 3
+        max_retries = 5
         for attempt in range(max_retries):
             key = self.key_manager.get_next_key()
             genai.configure(api_key=key)
