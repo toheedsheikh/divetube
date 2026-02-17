@@ -21,7 +21,7 @@ BASE_DIR = Path(__file__).parent.parent.parent
 INPUT_FILE = BASE_DIR / "data/transcripts/merged_data.json"
 OUTPUT_FILE = BASE_DIR / "data/analysis/analysis_results.json"
 STATUS_FILE = BASE_DIR / "data/analysis/analysis_status.json"
-PROMPT_TEMPLATE_FILE = BASE_DIR / "prompt_template.json"
+PROMPT_TEMPLATE_FILE = BASE_DIR / "src/analysis/prompt_template.json"
 LOG_DIR = BASE_DIR / "logs"
 
 # Setup Logging
