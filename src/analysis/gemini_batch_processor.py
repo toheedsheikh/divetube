@@ -1,4 +1,5 @@
 import os
+from dotenv import load_dotenv
 import json
 import time
 import random
@@ -8,13 +9,13 @@ from typing import List, Dict, Any
 import google.generativeai as genai
 from google.api_core import exceptions
 
-# --- CONFIGURATION ---
-API_KEYS = [
-    "REMOVED", # Key 9 (New User Key)
-]
+load_dotenv()
 
-# User confirmed this is the ONLY working model for these keys
-CHOSEN_MODEL = "gemini-2.5-flash"
+# --- CONFIGURATION ---
+# comma separated list of keys, rotated when one hits its rate limit
+API_KEYS = [k.strip() for k in os.getenv("GEMINI_API_KEYS", "").split(",") if k.strip()]
+
+CHOSEN_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 
 # Paths
 BASE_DIR = Path(__file__).parent.parent.parent
@@ -38,6 +39,8 @@ logger = logging.getLogger(__name__)
 
 class KeyManager:
     def __init__(self, keys: List[str]):
+        if not keys:
+            raise ValueError("no gemini keys found, set GEMINI_API_KEYS in .env")
         self.keys = keys
         self.index = 0
     
@@ -150,7 +153,7 @@ class GeminiBatchProcessor:
             
             try:
                 # Configure Model
-                model = genai.GenerativeModel("gemini-2.5-flash") 
+                model = genai.GenerativeModel(CHOSEN_MODEL)
                 
                 # Generate
                 response = model.generate_content(prompt, generation_config={"response_mime_type": "application/json"})
