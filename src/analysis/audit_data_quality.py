@@ -8,7 +8,7 @@ from datetime import datetime
 logging.basicConfig(level=logging.INFO, format='%(message)s')
 logger = logging.getLogger(__name__)
 
-DATA_PATH = Path(r"c:\Users\user\PROJECTS\DiveTube\data\analysis\analysis_results_corrected.json")
+DATA_PATH = Path("data/analysis/analysis_results_corrected.json")
 
 def load_data():
     if not DATA_PATH.exists():

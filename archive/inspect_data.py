@@ -1,6 +1,6 @@
 import pandas as pd
 
-excel_path = r'c:\Users\user\PROJECTS\DiveTube\data\detailed_analysis_master.xlsx'
+excel_path = 'data/detailed_analysis_master.xlsx'
 
 try:
     df = pd.read_excel(excel_path)
