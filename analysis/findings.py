@@ -1,0 +1,248 @@
+"""Numbers and charts for the README, computed from dataset/divetube_grounded.csv.
+
+python analysis/findings.py            prints every number used in the README
+python analysis/findings.py --charts   also redraws the charts in docs/
+python analysis/findings.py --table    also prints the small-software table
+"""
+import re
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parent.parent
+DATA = ROOT / "dataset" / "divetube_grounded.csv"
+DOCS = ROOT / "docs"
+
+BLUE, ORANGE = "#257de0", "#f47230"
+INK, INK2, GRID = "#191919", "#666666", "#e6e6e6"
+
+CHANNELS = {
+    "SEO / search / app store": r"seo|search|google|aso|app store|blog|programmatic",
+    "X / Twitter, build in public": r"twitter|\bx\b|x/|build in public",
+    "Paid ads": r"paid|\bads\b|advertis",
+    "Personal network or audience": r"network|audience|word of mouth|referral|newsletter|linkedin|community|discord",
+    "Short-form video": r"tiktok|short-form|reels|shorts|ugc",
+    "Product Hunt / launches": r"product hunt|launch",
+    "YouTube": r"youtube",
+    "Reddit": r"reddit",
+    "Influencers / creators": r"influencer|creator",
+}
+
+MODELS = {
+    "Subscription": r"subscription",
+    "Sponsorships, ads, affiliate": r"sponsor|\bads\b|affiliate|listings",
+    "Services / retainers": r"retainer|service|agency|freelance",
+    "Physical products": r"physical|dtc|e-commerce",
+    "One-time sales (courses, ebooks, licences)": r"course|ebook|one-time|lifetime|book|pass|template",
+}
+
+
+def load():
+    d = pd.read_csv(DATA)
+    d = d[d["is_case_study"]]
+    # a business featured in two videos counts once
+    dup = d["duplicate_business"].fillna("")
+    return d[~(dup.ne("") & dup.duplicated())].copy()
+
+
+def num(d, field):
+    return pd.to_numeric(d[f"{field}_value"], errors="coerce")
+
+
+def count_matches(series, patterns):
+    s = series.dropna().str.lower()
+    return len(s), {k: int(s.str.contains(p).sum()) for k, p in patterns.items()}
+
+
+def facts(d):
+    out = {"case studies": len(d)}
+
+    fund = d["funding_value"].dropna().str.lower()
+    out["funding stated"] = len(fund)
+    out["bootstrapped"] = int(fund.str.contains("bootstrap").sum())
+    out["started on the side"] = int(fund.str.contains("side|part-time|college").sum())
+
+    n_models, models = count_matches(d["model_value"], MODELS)
+    out["model stated"] = n_models
+    out.update({f"model: {k}": v for k, v in models.items()})
+
+    team = num(d, "team").dropna()
+    out["team stated"] = len(team)
+    out["solo"] = int((team <= 1).sum())
+    out["team of 5 or fewer"] = int((team <= 5).sum())
+
+    rev = num(d, "rev").dropna()
+    out["revenue stated"] = len(rev)
+    out["median revenue / month"] = rev.median()
+    out["revenue >= $10K / month"] = int((rev >= 10_000).sum())
+
+    both = pd.DataFrame({"team": num(d, "team"), "rev": num(d, "rev")}).dropna()
+    out["median revenue, solo"] = both[both.team <= 1].rev.median()
+    out["median revenue, 2+ people"] = both[both.team > 1].rev.median()
+
+    build = num(d, "build").dropna()
+    out["build time stated"] = len(build)
+    out["median build time (months)"] = build.median()
+    out["built in a month or less"] = int((build <= 1).sum())
+
+    ftr = num(d, "ftr").dropna()
+    out["first revenue time stated"] = len(ftr)
+    out["median time to first revenue (months)"] = ftr.median()
+
+    age = num(d, "age").dropna()
+    out["age stated"] = len(age)
+    out["median months since launch at reported revenue"] = age.median()
+
+    start = num(d, "start").dropna()
+    out["start cost stated"] = len(start)
+    out["median start cost"] = start.median()
+    out["start cost under $1,000"] = int((start < 1000).sum())
+
+    rc = pd.DataFrame({"rev": num(d, "rev"), "mcost": num(d, "mcost")}).dropna()
+    out["running cost and revenue stated"] = len(rc)
+    out["median running cost as % of revenue"] = 100 * (rc.mcost / rc.rev).median()
+
+    margin = num(d, "margin").dropna()
+    out["margin stated"] = len(margin)
+    out["median stated margin %"] = margin.median()
+
+    n_ch, ch = count_matches(d["channel_value"], CHANNELS)
+    out["channel stated"] = n_ch
+    out.update({f"channel: {k}": v for k, v in ch.items()})
+    return out
+
+
+def _style(ax):
+    for side in ("top", "right", "left"):
+        ax.spines[side].set_visible(False)
+    ax.spines["bottom"].set_color(GRID)
+    ax.tick_params(colors=INK2, length=0)
+    ax.xaxis.grid(True, color=GRID, linewidth=0.8)
+    ax.set_axisbelow(True)
+
+
+def _bars(path, title, subtitle, counts, total):
+    import matplotlib.pyplot as plt
+    items = sorted(counts.items(), key=lambda kv: kv[1])
+    fig, ax = plt.subplots(figsize=(8, 0.45 * len(items) + 1.4), dpi=150)
+    ax.barh([k for k, _ in items], [v for _, v in items], color=BLUE, height=0.6)
+    for i, (_, v) in enumerate(items):
+        ax.text(v + total * 0.01, i, f"{v}", va="center", color=INK, fontsize=9)
+    _style(ax)
+    ax.tick_params(axis="y", colors=INK, labelsize=9.5)
+    fig.suptitle(title, x=0.02, ha="left", color=INK, fontsize=12, fontweight="bold")
+    ax.set_title(subtitle, loc="left", color=INK2, fontsize=9)
+    fig.tight_layout()
+    fig.savefig(path)
+    plt.close(fig)
+
+
+def charts(d):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import matplotlib.ticker  # noqa: F401
+    DOCS.mkdir(exist_ok=True)
+
+    n, ch = count_matches(d["channel_value"], CHANNELS)
+    _bars(DOCS / "channels.png", "How they got customers",
+          f"Businesses naming each channel, out of the {n} that said. One business can name several.", ch, n)
+
+    n, models = count_matches(d["model_value"], MODELS)
+    _bars(DOCS / "models.png", "How they make money",
+          f"Out of the {n} businesses that said. Some combine more than one.", models, n)
+
+    # build time vs time since launch, months, log scale
+    build, age = num(d, "build").dropna(), num(d, "age").dropna()
+    fig, ax = plt.subplots(figsize=(8, 3.2), dpi=150)
+    for y, s, color, label in [(1, build, BLUE, "Time to build and launch"),
+                               (0, age, ORANGE, "Time since launch when the revenue was reported")]:
+        jitter = (pd.Series(range(len(s))) % 5 - 2) * 0.05
+        ax.scatter(s.clip(lower=0.1), y + jitter.values, s=26, color=color, alpha=0.75,
+                   edgecolor="white", linewidth=0.8)
+        ax.plot([s.median()] * 2, [y - 0.25, y + 0.25], color=INK, linewidth=2)
+        ax.text(s.median() * 1.08, y - 0.32, f"median {s.median():g} months", fontsize=8.5, color=INK)
+        ax.text(0.1, y + 0.33, f"{label} (n={len(s)})", fontsize=9.5, color=INK)
+    ax.set_xscale("log")
+    ax.set_xticks([0.25, 1, 3, 12, 36, 120])
+    ax.set_xticklabels(["1 week", "1 month", "3 months", "1 year", "3 years", "10 years"])
+    ax.set_yticks([])
+    ax.set_xlim(0.09, 250)
+    ax.set_ylim(-0.55, 1.6)
+    _style(ax)
+    fig.suptitle("Quick to build, slow to grow", x=0.02, ha="left", color=INK, fontsize=12, fontweight="bold")
+    fig.tight_layout()
+    fig.savefig(DOCS / "build_vs_age.png")
+    plt.close(fig)
+
+    # running cost vs revenue
+    rc = pd.DataFrame({"rev": num(d, "rev"), "mcost": num(d, "mcost")}).dropna()
+    rc = rc[(rc.rev > 0) & (rc.mcost > 0)]
+    fig, ax = plt.subplots(figsize=(7, 5), dpi=150)
+    lo, hi = 10, 3e6
+    for frac, label, x in [(1, "costs = revenue", 4e5), (0.1, "costs = 10% of revenue", 2.8e6), (0.01, "1%", 2.8e6)]:
+        ax.plot([lo / frac, hi], [lo, hi * frac], color=GRID if frac != 0.1 else "#bbbbbb",
+                linewidth=1, linestyle="--", zorder=0)
+        ax.text(x, x * frac * 1.5, label, fontsize=8, color=INK2, ha="right")
+    ax.scatter(rc.rev, rc.mcost, s=40, color=BLUE, edgecolor="white", linewidth=1.5, zorder=3)
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.set_xlim(3e3, 3e6)
+    ax.set_ylim(10, 1e6)
+    money = matplotlib.ticker.FuncFormatter(lambda v, _: f"${v/1e6:g}M" if v >= 1e6 else f"${v/1e3:g}K" if v >= 1e3 else f"${v:g}")
+    ax.xaxis.set_major_formatter(money)
+    ax.yaxis.set_major_formatter(money)
+    ax.set_xlabel("Revenue per month (USD)", color=INK2, fontsize=9)
+    ax.set_ylabel("Running costs per month (USD)", color=INK2, fontsize=9)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    ax.tick_params(colors=INK2)
+    fig.suptitle("Running costs against revenue", x=0.02, ha="left", color=INK, fontsize=12, fontweight="bold")
+    ax.set_title(f"{len(rc)} businesses that gave both numbers. Running costs rarely include salaries.",
+                 loc="left", color=INK2, fontsize=9, pad=12)
+    fig.tight_layout()
+    fig.savefig(DOCS / "cost_vs_revenue.png")
+    plt.close(fig)
+
+
+SOFTWARE = {"saas", "saas_api", "saas_plugin", "saas_portfolio", "mobile_app", "mobile_app_portfolio",
+            "browser_extension", "desktop_app", "directory_website", "game"}
+
+
+def _duration(months):
+    if pd.isna(months):
+        return ""
+    if months < 0.25:
+        days = max(1, round(months * 30))
+        return f"{days} day" + ("s" if days > 1 else "")
+    if months < 1:
+        weeks = round(months * 4.3)
+        return f"{weeks} week" + ("s" if weeks > 1 else "")
+    return f"{months:g} month" + ("s" if months != 1 else "")
+
+
+def small_software_table(d, top=12):
+    """Software businesses run by one or two people, by stated monthly revenue."""
+    t = d.assign(team=num(d, "team"), rev=num(d, "rev"), build=num(d, "build"))
+    t = t[t.category.isin(SOFTWARE) & (t.team <= 2) & t.rev.notna()]
+    t = t.sort_values("rev", ascending=False).head(top)
+    lines = ["| Business | What it is | Revenue / month | Team | Build time | Main channel |",
+             "|---|---|---|---|---|---|"]
+    for _, r in t.iterrows():
+        build = _duration(r.build)
+        name = r.business_value if isinstance(r.business_value, str) else r.title
+        lines.append(f"| [{name}]({r.url}) | {r.what} | ${r.rev:,.0f} | {r.team:g} | {build} | "
+                     f"{r.channel_value if isinstance(r.channel_value, str) else ''} |")
+    return "\n".join(lines)
+
+
+if __name__ == "__main__":
+    data = load()
+    for k, v in facts(data).items():
+        print(f"{k:50} {v:,.1f}" if isinstance(v, float) else f"{k:50} {v}")
+    if "--table" in sys.argv:
+        print(small_software_table(data))
+    if "--charts" in sys.argv:
+        charts(data)
+        print("charts written to", DOCS)
