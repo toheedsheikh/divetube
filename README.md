@@ -32,6 +32,32 @@ These are 115 case studies from videos published between March 2023 and January 
 
 **It is a winners' channel.** 103 of the 109 founders who gave a revenue figure make $10,000 a month or more, and the median is $44,000. Starter Story picks people who made it, so this says what worked for them, not how likely it is to work.
 
+## Digging further
+
+The findings above look at one field at a time. These compare fields against each other. The samples are small and the founders picked themselves (or were picked by the channel), so treat these as patterns worth checking, not as causes. The correlations are Spearman rank correlations, from -1 to 1.
+
+**Team size goes with revenue more than anything else** (0.62, 66 businesses). The median is $20K a month for solo founders, $30K for two people, $77K for three to five and $292K for six or more. This probably runs both ways: bigger revenue is also what lets a founder hire.
+
+![revenue by team size](docs/team_vs_revenue.png)
+
+**Building for longer does not mean earning more** (0.03, 48 businesses). A product built in a week is as likely to be making good money as one built over a year.
+
+![build time vs revenue](docs/build_vs_revenue.png)
+
+**Revenue rises with time since launch** (0.36, 67 businesses), which fits "quick to build, slow to grow".
+
+**Some channels go with bigger businesses.** Median monthly revenue for businesses that named the channel: Product Hunt or a big launch $110K (13), YouTube $82K (10), X/Twitter $73K (20), personal network or audience $66K (14), paid ads $40K (15), SEO $30K (27), short-form video $30K (13), Reddit $21K (10). Many businesses use more than one channel, so these overlap.
+
+**Software is the easiest start, not the biggest earner.** Software businesses report a median of $27K a month (73) against $97K for the rest (36): physical products, agencies, services and media.
+
+**Side projects earn less than full-time bootstrapped businesses**: a median of $25K (15) against $50K (39).
+
+**First revenue can come very fast.** 12 of the 32 founders who said got their first paying customer within a week of starting.
+
+**Selling is an option.** 5 founders sold a business or a portfolio, for $224K to $1M. Most of these were small apps, often sold as a portfolio.
+
+**AI is common but not a revenue edge.** 35 of the businesses are AI products. They report a median of $35K a month against $55K for the rest.
+
 ## One- and two-person software businesses
 
 The cases closest to what I was looking for: software built by one or two people, sorted by the monthly revenue they reported. Build time is left blank where the founder did not say.

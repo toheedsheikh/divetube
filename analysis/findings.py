@@ -110,6 +110,45 @@ def facts(d):
     n_ch, ch = count_matches(d["channel_value"], CHANNELS)
     out["channel stated"] = n_ch
     out.update({f"channel: {k}": v for k, v in ch.items()})
+
+    # comparisons between fields (Spearman rank correlation, only rows that have both)
+    rev_all = num(d, "rev")
+    for field in ("team", "build", "age", "start"):
+        pair = pd.DataFrame({"rev": rev_all, "x": num(d, field)}).dropna()
+        out[f"revenue vs {field}: spearman"] = pair.corr("spearman").iloc[0, 1]
+        out[f"revenue vs {field}: n"] = len(pair)
+
+    channel = d["channel_value"].fillna("").str.lower()
+    for k, p in CHANNELS.items():
+        r = rev_all[channel.str.contains(p)].dropna()
+        out[f"median revenue, channel {k}"] = r.median()
+        out[f"n, channel {k}"] = len(r)
+
+    software = d["category"].isin(SOFTWARE)
+    out["median revenue, software"] = rev_all[software].median()
+    out["n, software"] = int(rev_all[software].notna().sum())
+    out["median revenue, not software"] = rev_all[~software].median()
+    out["n, not software"] = int(rev_all[~software].notna().sum())
+
+    side = fund_all = d["funding_value"].fillna("").str.lower()
+    side = fund_all.str.contains("side|part-time|college")
+    full = fund_all.str.contains("bootstrap") & ~side
+    out["median revenue, side project"] = rev_all[side].median()
+    out["n, side project"] = int(rev_all[side].notna().sum())
+    out["median revenue, bootstrapped full time"] = rev_all[full].median()
+    out["n, bootstrapped full time"] = int(rev_all[full].notna().sum())
+
+    out["first revenue within a week"] = int((ftr <= 0.25).sum())
+
+    exits = d.assign(x=num(d, "exit")).dropna(subset=["x"])
+    out["exits"] = len(exits)
+    out["smallest exit"] = exits.x.min()
+    out["largest exit"] = exits.x.max()
+
+    ai = d["what"].fillna("").str.lower().str.contains(r"\bai\b")
+    out["AI products"] = int(ai.sum())
+    out["median revenue, AI"] = rev_all[ai].median()
+    out["median revenue, not AI"] = rev_all[~ai].median()
     return out
 
 
@@ -176,6 +215,48 @@ def charts(d):
     fig.savefig(DOCS / "build_vs_age.png")
     plt.close(fig)
 
+    # revenue by team size
+    t = pd.DataFrame({"team": num(d, "team"), "rev": num(d, "rev")}).dropna()
+    buckets = [("Solo", t.team <= 1), ("2 people", t.team == 2),
+               ("3 to 5", (t.team >= 3) & (t.team <= 5)), ("6 or more", t.team >= 6)]
+    fig, ax = plt.subplots(figsize=(8, 3.4), dpi=150)
+    for i, (label, mask) in enumerate(buckets):
+        med = t[mask].rev.median()
+        ax.barh(i, med, color=BLUE, height=0.6)
+        ax.text(med + 4000, i, f"${med/1e3:,.0f}K  (n={int(mask.sum())})", va="center", fontsize=9, color=INK)
+    ax.set_yticks(range(len(buckets)), [b[0] for b in buckets])
+    ax.invert_yaxis()
+    ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"${v/1e3:g}K"))
+    _style(ax)
+    ax.tick_params(axis="y", colors=INK, labelsize=9.5)
+    fig.suptitle("Median monthly revenue by team size", x=0.02, ha="left", color=INK, fontsize=12, fontweight="bold")
+    ax.set_title(f"{len(t)} businesses that gave both numbers", loc="left", color=INK2, fontsize=9)
+    fig.tight_layout()
+    fig.savefig(DOCS / "team_vs_revenue.png")
+    plt.close(fig)
+
+    # build time vs revenue
+    b = pd.DataFrame({"build": num(d, "build"), "rev": num(d, "rev")}).dropna()
+    fig, ax = plt.subplots(figsize=(7, 4.2), dpi=150)
+    ax.scatter(b.build.clip(lower=0.03), b.rev, s=40, color=BLUE, edgecolor="white", linewidth=1.5)
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.set_xticks([0.03, 0.25, 1, 3, 12, 36])
+    ax.set_xticklabels(["1 day", "1 week", "1 month", "3 months", "1 year", "3 years"])
+    ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(
+        lambda v, _: f"${v/1e6:g}M" if v >= 1e6 else f"${v/1e3:g}K"))
+    ax.set_xlabel("Time to build and launch", color=INK2, fontsize=9)
+    ax.set_ylabel("Revenue per month", color=INK2, fontsize=9)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    ax.tick_params(colors=INK2)
+    fig.suptitle("Build time against revenue", x=0.02, ha="left", color=INK, fontsize=12, fontweight="bold")
+    ax.set_title(f"{len(b)} businesses. No visible pattern: a one-week build does as well as a one-year build.",
+                 loc="left", color=INK2, fontsize=9, pad=10)
+    fig.tight_layout()
+    fig.savefig(DOCS / "build_vs_revenue.png")
+    plt.close(fig)
+
     # running cost vs revenue
     rc = pd.DataFrame({"rev": num(d, "rev"), "mcost": num(d, "mcost")}).dropna()
     rc = rc[(rc.rev > 0) & (rc.mcost > 0)]
@@ -240,7 +321,10 @@ def small_software_table(d, top=12):
 if __name__ == "__main__":
     data = load()
     for k, v in facts(data).items():
-        print(f"{k:50} {v:,.1f}" if isinstance(v, float) else f"{k:50} {v}")
+        if isinstance(v, float):
+            print(f"{k:55} {v:.2f}" if abs(v) < 10 else f"{k:55} {v:,.0f}")
+        else:
+            print(f"{k:55} {v}")
     if "--table" in sys.argv:
         print(small_software_table(data))
     if "--charts" in sys.argv:
