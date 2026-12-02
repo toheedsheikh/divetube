@@ -291,6 +291,168 @@ SOFTWARE = {"saas", "saas_api", "saas_plugin", "saas_portfolio", "mobile_app", "
             "browser_extension", "desktop_app", "directory_website", "game"}
 
 
+CATEGORY_GROUPS = {
+    "SaaS": r"^saas",
+    "Mobile apps": r"^mobile",
+    "Content, media, newsletters": r"content|media|newsletter|creator",
+    "Agencies and services": r"agency|service",
+    "Physical products": r"physical",
+    "App flipping": r"flipping",
+}
+
+
+def _bar_values(path, title, subtitle, labels, values, texts, xfmt=None):
+    import matplotlib.pyplot as plt
+    fig, ax = plt.subplots(figsize=(8, 0.45 * len(labels) + 1.4), dpi=150)
+    ax.barh(range(len(labels)), values, color=BLUE, height=0.6)
+    span = max(values)
+    for i, (v, t) in enumerate(zip(values, texts)):
+        ax.text(v + span * 0.01, i, t, va="center", fontsize=9, color=INK)
+    ax.set_yticks(range(len(labels)), labels)
+    ax.invert_yaxis()
+    ax.set_xlim(0, span * 1.18)
+    if xfmt is not None:
+        ax.xaxis.set_major_formatter(xfmt)
+    _style(ax)
+    ax.tick_params(axis="y", colors=INK, labelsize=9.5)
+    fig.suptitle(title, x=0.02, ha="left", color=INK, fontsize=12, fontweight="bold")
+    ax.set_title(subtitle, loc="left", color=INK2, fontsize=9)
+    fig.tight_layout()
+    fig.savefig(path)
+    plt.close(fig)
+    return ax
+
+
+def more_charts(d):
+    import matplotlib.pyplot as plt
+    import matplotlib.ticker
+    plt.rcParams["text.parse_math"] = False  # labels contain dollar signs
+    money = matplotlib.ticker.FuncFormatter(lambda v, _: f"${v/1e6:g}M" if v >= 1e6 else f"${v/1e3:g}K")
+    rev = num(d, "rev")
+
+    # spread of reported revenue
+    r = rev.dropna()
+    edges = [0, 10e3, 30e3, 100e3, 300e3, 1e6, float("inf")]
+    labels = ["Under $10K", "$10K to $30K", "$30K to $100K", "$100K to $300K", "$300K to $1M", "$1M or more"]
+    counts = pd.cut(r, edges, right=False, labels=labels).value_counts().reindex(labels)
+    _bar_values(DOCS / "revenue_spread.png", "Reported monthly revenue",
+                f"{len(r)} businesses. Starter Story features founders who made it.",
+                labels, counts.tolist(), [str(c) for c in counts])
+
+    # funding
+    f = d["funding_value"].dropna().str.lower()
+    side = f.str.contains("side|part-time|college")
+    boot = f.str.contains("bootstrap")
+    groups = {"Bootstrapped, full time": int((boot & ~side).sum()),
+              "Bootstrapped, started on the side": int((boot & side).sum()),
+              "Raised money or other": int((~boot).sum())}
+    _bar_values(DOCS / "funding.png", "How they funded it", f"{len(f)} founders who said",
+                list(groups), list(groups.values()), [str(v) for v in groups.values()])
+
+    # business types
+    cat = d["category"].fillna("")
+    groups = {k: int(cat.str.contains(p).sum()) for k, p in CATEGORY_GROUPS.items()}
+    groups["Other"] = len(d) - sum(groups.values())
+    _bar_values(DOCS / "business_types.png", "What kind of businesses", f"All {len(d)} case studies",
+                list(groups), list(groups.values()), [str(v) for v in groups.values()])
+
+    # median revenue by channel
+    channel = d["channel_value"].fillna("").str.lower()
+    rows = []
+    for k, p in CHANNELS.items():
+        x = rev[channel.str.contains(p)].dropna()
+        rows.append((k, x.median(), len(x)))
+    rows.sort(key=lambda t: -t[1])
+    ax = _bar_values(DOCS / "channel_revenue.png", "Median monthly revenue by growth channel",
+                     "Businesses can use more than one channel, so the groups overlap. Small samples.",
+                     [t[0] for t in rows], [t[1] for t in rows], [f"${t[1]/1e3:,.0f}K  (n={t[2]})" for t in rows], xfmt=money)
+
+    # group comparisons
+    fund_all = d["funding_value"].fillna("").str.lower()
+    side_all = fund_all.str.contains("side|part-time|college")
+    ai = d["what"].fillna("").str.lower().str.contains(r"\bai\b")
+    software = d["category"].isin(SOFTWARE)
+    pairs = [("Software", software, "Everything else", ~software),
+             ("Side project", side_all, "Bootstrapped full time", fund_all.str.contains("bootstrap") & ~side_all),
+             ("AI product", ai, "Not AI", ~ai)]
+    fig, axes = plt.subplots(1, 3, figsize=(10, 3.2), dpi=150, sharey=True)
+    for ax, (a, ma, b, mb) in zip(axes, pairs):
+        va, vb = rev[ma].dropna(), rev[mb].dropna()
+        ax.bar([0, 1], [va.median(), vb.median()], color=[BLUE, ORANGE], width=0.6)
+        for x, v in [(0, va), (1, vb)]:
+            ax.text(x, v.median() * 1.03, f"${v.median()/1e3:,.0f}K\nn={len(v)}", ha="center", fontsize=8.5, color=INK)
+        ax.set_xticks([0, 1], [a, b], fontsize=8.5, color=INK)
+        for side_ in ("top", "right", "left"):
+            ax.spines[side_].set_visible(False)
+        ax.spines["bottom"].set_color(GRID)
+        ax.yaxis.grid(True, color=GRID, linewidth=0.8)
+        ax.set_axisbelow(True)
+        ax.tick_params(colors=INK2, length=0)
+        ax.yaxis.set_major_formatter(money)
+    axes[0].set_ylim(0, 125e3)
+    fig.suptitle("Median monthly revenue, side by side", x=0.02, ha="left", color=INK, fontsize=12, fontweight="bold")
+    fig.tight_layout()
+    fig.savefig(DOCS / "group_compare.png")
+    plt.close(fig)
+
+    # revenue vs months since launch
+    g = pd.DataFrame({"age": num(d, "age"), "rev": rev}).dropna()
+    fig, ax = plt.subplots(figsize=(7, 4.2), dpi=150)
+    ax.scatter(g.age.clip(lower=0.5), g.rev, s=40, color=BLUE, edgecolor="white", linewidth=1.5)
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.set_xticks([1, 3, 6, 12, 24, 60, 120])
+    ax.set_xticklabels(["1 month", "3", "6", "1 year", "2", "5", "10 years"])
+    ax.yaxis.set_major_formatter(money)
+    ax.set_xlabel("Time since launch when the revenue was reported", color=INK2, fontsize=9)
+    ax.set_ylabel("Revenue per month", color=INK2, fontsize=9)
+    for side_ in ("top", "right"):
+        ax.spines[side_].set_visible(False)
+    ax.tick_params(colors=INK2)
+    fig.suptitle("Revenue against time since launch", x=0.02, ha="left", color=INK, fontsize=12, fontweight="bold")
+    ax.set_title(f"{len(g)} businesses. Older businesses tend to report more, with a lot of spread.",
+                 loc="left", color=INK2, fontsize=9, pad=10)
+    fig.tight_layout()
+    fig.savefig(DOCS / "revenue_vs_age.png")
+    plt.close(fig)
+
+    # time to first revenue
+    t = num(d, "ftr").dropna()
+    edges = [0, 0.25, 1, 3, 12, float("inf")]
+    labels = ["Within a week", "1 week to 1 month", "1 to 3 months", "3 to 12 months", "Over a year"]
+    counts = pd.cut(t, edges, right=True, include_lowest=True, labels=labels).value_counts().reindex(labels)
+    _bar_values(DOCS / "first_revenue.png", "Time from starting to the first paying customer",
+                f"{len(t)} founders who said", labels, counts.tolist(), [str(c) for c in counts])
+
+    # data coverage
+    names = {"founder": "Founder", "business": "Business", "channel": "Growth channel", "rev": "Revenue / month",
+             "model": "Business model", "age": "Months since launch", "team": "Team size", "funding": "Funding",
+             "build": "Build time", "mcost": "Running costs", "margin": "Margin", "ftr": "Time to first revenue",
+             "start": "Start cost", "rev_total": "Total revenue", "exit": "Exit price", "profit": "Profit"}
+    rows = []
+    for f_, label in names.items():
+        st = d[f"{f_}_status"].value_counts()
+        rows.append((label, st.get("explicit", 0), st.get("inferred", 0), st.get("missing", 0)))
+    fig, ax = plt.subplots(figsize=(8, 5.6), dpi=150)
+    for i, (label, e, inf, m) in enumerate(rows):
+        ax.barh(i, e, color=BLUE, height=0.65, edgecolor="white", linewidth=2)
+        ax.barh(i, inf, left=e, color=ORANGE, height=0.65, edgecolor="white", linewidth=2)
+        ax.barh(i, m, left=e + inf, color="#d9d9d9", height=0.65, edgecolor="white", linewidth=2)
+    ax.set_yticks(range(len(rows)), [r_[0] for r_ in rows])
+    ax.invert_yaxis()
+    _style(ax)
+    ax.tick_params(axis="y", colors=INK, labelsize=9.5)
+    ax.legend(["Said in the video", "Worked out from what was said", "Not said"], loc="lower center",
+              bbox_to_anchor=(0.45, -0.17), ncol=3, frameon=False, fontsize=9)
+    fig.suptitle("How much of each field the founders actually said", x=0.02, ha="left", color=INK,
+                 fontsize=12, fontweight="bold")
+    ax.set_title(f"{len(d)} case studies. Every value has a quote that a script found in the video.",
+                 loc="left", color=INK2, fontsize=9)
+    fig.tight_layout()
+    fig.savefig(DOCS / "coverage.png")
+    plt.close(fig)
+
+
 def _duration(months):
     if pd.isna(months):
         return ""
@@ -329,4 +491,5 @@ if __name__ == "__main__":
         print(small_software_table(data))
     if "--charts" in sys.argv:
         charts(data)
+        more_charts(data)
         print("charts written to", DOCS)

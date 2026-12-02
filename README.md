@@ -12,6 +12,8 @@ These are 115 case studies from videos published between March 2023 and January 
 
 **Almost all of them bootstrapped.** 59 of the 62 founders who talked about funding paid for it themselves, and 16 of those started it as a side project next to a job or college.
 
+![how they funded it](docs/funding.png)
+
 **They are small.** Of the 67 who said how many people work on the business, 28 work alone and 56 have five people or fewer. The solo founders reported a median of $20,000 a month and the teams of two or more $81,650.
 
 **Quick to build, slow to grow.** The median time to build and launch was two weeks (49 founders said), and 34 of the 49 launched within a month. But the revenue they talk about in the video came a median of 18 months after launch (68 said). The first version is fast. The numbers in the title usually took a year or more.
@@ -32,6 +34,8 @@ These are 115 case studies from videos published between March 2023 and January 
 
 **It is a winners' channel.** 103 of the 109 founders who gave a revenue figure make $10,000 a month or more, and the median is $44,000. Starter Story picks people who made it, so this says what worked for them, not how likely it is to work.
 
+![reported monthly revenue](docs/revenue_spread.png)
+
 ## Digging further
 
 The findings above look at one field at a time. These compare fields against each other. The samples are small and the founders picked themselves (or were picked by the channel), so treat these as patterns worth checking, not as causes. The correlations are Spearman rank correlations, from -1 to 1.
@@ -46,13 +50,23 @@ The findings above look at one field at a time. These compare fields against eac
 
 **Revenue rises with time since launch** (0.36, 67 businesses), which fits "quick to build, slow to grow".
 
-**Some channels go with bigger businesses.** Median monthly revenue for businesses that named the channel: Product Hunt or a big launch $110K (13), YouTube $82K (10), X/Twitter $73K (20), personal network or audience $66K (14), paid ads $40K (15), SEO $30K (27), short-form video $30K (13), Reddit $21K (10). Many businesses use more than one channel, so these overlap.
+![revenue vs time since launch](docs/revenue_vs_age.png)
+
+**Some channels go with bigger businesses.** Median monthly revenue for businesses that named the channel: Product Hunt or a big launch $110K (13), YouTube $82K (10), X/Twitter $72K (20), personal network or audience $66K (14), paid ads $40K (15), SEO $30K (27), short-form video $30K (13), Reddit $21K (10). Many businesses use more than one channel, so these overlap.
+
+![median revenue by channel](docs/channel_revenue.png)
 
 **Software is the easiest start, not the biggest earner.** Software businesses report a median of $27K a month (73) against $97K for the rest (36): physical products, agencies, services and media.
 
+![types of business](docs/business_types.png)
+
 **Side projects earn less than full-time bootstrapped businesses**: a median of $25K (15) against $50K (39).
 
+![median revenue by group](docs/group_compare.png)
+
 **First revenue can come very fast.** 12 of the 32 founders who said got their first paying customer within a week of starting.
+
+![time to first paying customer](docs/first_revenue.png)
 
 **Selling is an option.** 5 founders sold a business or a portfolio, for $224K to $1M. Most of these were small apps, often sold as a portfolio.
 
@@ -92,6 +106,8 @@ Each field comes with:
 
 All 1,108 quotes were checked this way and all of them matched. [`dataset/COVERAGE.md`](dataset/COVERAGE.md) shows how many values per field are explicit, inferred or missing.
 
+![how many founders gave each field](docs/coverage.png)
+
 Before computing anything, filter on `is_case_study` and count each `duplicate_business` once. `findings.py` does both.
 
 The full transcripts are not included, since they are Starter Story's content. The quotes in the dataset are short excerpts.
@@ -100,7 +116,7 @@ The full transcripts are not included, since they are Starter Story's content. T
 
 My first version sent each transcript to Gemini with a long prompt (`src/analysis/prompt_template.json`) asking for about 80 fields, scores and verdicts. When I started analysing the results, too much of it could not be trusted: 51 videos had a start cost of exactly $0, which turned out to be Gemini filling in gaps rather than anything the founder said, and fields like business model came back empty for every video.
 
-So I rebuilt the table with fewer fields and one rule: no number without a quote. I went through every video with an AI assistant (Claude), recording the supporting quote for each value and leaving anything that was not said as missing. A script then checks every quote against the transcript, so nothing in the table rests on the model's word alone.
+So I rebuilt the table with fewer fields and one rule: no number without a quote. I went through every video with Claude, recording the supporting quote for each value and leaving anything that was not said as missing. A script then checks every quote against the transcript, so nothing in the table rests on the model's word alone.
 
 The scrapers and the Gemini step are still in the repo. The scrapers are how the videos and transcripts were collected, and the Gemini step is still useful for a quick first pass over a new channel, as long as its numbers are checked.
 
